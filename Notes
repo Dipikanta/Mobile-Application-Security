@@ -1,0 +1,199 @@
+📱 1️⃣️MOBILE THREAT MODEL (Foundation)
+Instead of listing vulnerabilities, you must explain the threat model — i.e., who are the attackers, what are their goals, and how do they attack mobile apps.
+🧠 How to Start Your Answer
+If asked:
+	“How do you threat model a mobile app?”
+You should say:
+	“Mobile security threat modeling starts with identifying the key assets, trust boundaries, and threat actors. For e-commerce apps, the major assets include user credentials and sessions, payment tokens, personal data, coupon/offer systems, and APIs. 
+The major threat actors include automated bots, fraudulent users, reverse engineers, device-level attackers (root/jailbreak), and network attackers. We identify how an attacker can break trust boundaries — like bypassing client controls, tampering with API requests, stealing tokens, or running automated abuse — and protect accordingly.”
+
+👇 Core Components of the Mobile Threat Model
+🔹 Assets
+What are you protecting?
+	• User credentials
+	• OAuth/token credentials
+	• Payment authorization
+	• Wallet/coupon state
+	• PII (Address, phone, email)
+	• Order history
+	• Local caches
+🔹 Trust Boundaries
+Where trust breaks?
+	• Mobile client ↔ API server
+	• Local app storage
+	• Local network (public Wi-Fi)
+	• App code vs attackers with decompilers
+	• Device OS (root/jailbreak)
+
+⚠️ Follow-Up Trap #1
+“What’s the difference between mobile threat modeling vs web/app threat modeling?”
+👉 Strong Answer:
+	“In web, the browser is the trust boundary. In mobile, the device is inherently untrusted — the attacker controls the client, the app binary, and possibly the OS level. Therefore, many defenses in mobile must shift to the server side and be backed by strong server validation, even if the client implements protective mechanisms.”
+
+⚠️ Follow-Up Trap #2
+“How should threat modeling influence design decisions?”
+👉 Strong Answer:
+	“Threat modeling must inform authentication decisions, API design, local caching policies, sensitivity classification, and risk-based decisions like step-up authentication. For example, high-risk flows like wallet top-up or coupon application should be flagged in the threat model to trigger additional server side checks.”
+
+
+📱 2️⃣️ MOBILE SECURE STORAGE & TOKEN MANAGEMENT
+
+🧠 “How do you securely store tokens and sensitive data on mobile?”
+
+✅ “Mobile applications run in an untrusted environment — the client can be reverse engineered and local data can be accessed if stored insecurely. Therefore, sensitive data such as access/refresh tokens, credential caches, and payment tokens must be stored in secure OS mechanisms that offer hardware-backed isolation where available. 
+On Android, this is the Android Keystore; on iOS, this is the Keychain or Secure Enclave.”
+
+🔎 What You Must Mention
+Android
+✔ Use Android Keystore
+✔ Keys bound to hardware if supported
+✔ Do not store tokens in SharedPreferences or plaintext files
+iOS
+✔ Use iOS Keychain
+✔ Mark keychain items with appropriate accessibility flags
+✔ Use Secure Enclave when possible
+
+⚠️ Follow-Up Trap #1
+“Why not store tokens in local storage or SharedPreferences?”
+👉 Strong Answer:
+	“Those storages are not protected. On rooted/jailbroken devices or via backup extractions, those can be trivially accessed. Keystore/Keychain provide OS-level isolation and hardware-backed protection.”
+
+⚠️ Follow-Up Trap #2
+“What about refresh tokens? Should they be stored differently?”
+👉 Strong Answer:
+	“Both access and refresh tokens should be stored securely, but refresh tokens have higher impact if stolen. We can use refresh token rotation with theft detection — where the server invalidates old refresh tokens if a new one is used — to reduce risk.”
+
+⚠️ Follow-Up Trap #3
+“What if the attacker has root/jailbreak access?”
+👉 Strong Answer:
+	“If the OS itself is compromised, no storage mechanism is 100% safe. Therefore, storage must be coupled with runtime detection and server-side risk controls rather than relied upon as the sole protection.”
+
+📱 3️⃣️ NETWORK SECURITY & CERTIFICATE PINNING
+
+🔥 “How do you protect mobile API traffic from network-level attacks?”
+
+✅ “All API traffic must be sent over TLS (1.2+, ideally 1.3) to protect confidentiality and integrity. However, standard TLS is vulnerable to MitM attacks if the device trusts rogue CAs or user installed certificates. 
+Therefore, we implement certificate pinning so that the mobile app only trusts a specific certificate or public key.”
+
+🔎 Key Points
+✔ Why TLS is not enough
+Client trusts system CA store — attacker with MitM can use forged or controlled CA certs.
+✔ What is Certificate Pinning
+App verifies server TLS certificate/public key hash — anything else is rejected.
+
+⚠️ Follow-Up Trap #1
+“Is pinning perfect?”
+👉 Strong Answer:
+	“Pinning helps against MitM but introduces operational complexity — if certs rotate, app updates may be needed. Proper pinning includes fallback and rotation strategies.”
+
+⚠️ Follow-Up Trap #2
+“Pinning can be bypassed on rooted devices?”
+👉 Strong Answer:
+	“Yes. On compromised devices pinning can be bypassed by hooking SSL functions. So pinning is a defense-in-depth control and must be coupled with server-side threat detection and risk scoring.”
+
+📱 4️⃣️ REVERSE ENGINEERING & CODE PROTECTION
+
+🎯 “How do you prevent attackers from reverse-engineering the mobile app?”
+
+✅ Structured Answer
+	“Mobile binaries can be decompiled or disassembled. To increase attacker effort, we apply code obfuscation. For Android we use ProGuard/R8, and for iOS we can use LLVM obfuscation/third-party tools. 
+But obfuscation alone is not a security control — it increases attack cost. Sensitive logic such as cryptographic routines or important flows should be server-side controlled.”
+
+⚠️ Follow-Up Trap #1
+“Does obfuscation prevent all reverse engineering?”
+👉 Strong Answer:
+	“No. It just slows attackers. Skilled adversaries equipped with decompilers can still recover logic. Therefore, obfuscation is part of defense-in-depth.”
+
+⚠️ Follow-Up Trap #2
+“What about string encryption?”
+👉 Strong Answer:
+	“Encrypt strings at build time and decrypt at runtime. But again, if attacker controls runtime, they can dump decrypted strings. So avoid storing sensitive logic or secrets on the client.”
+
+📱 5️⃣️ ROOT / JAILBREAK DETECTION
+
+🔥 “Should we care about rooted/jailbroken devices?”
+
+✅ Answer
+	“Yes. Rooted/jailbroken devices can bypass OS-level protections, making storage, pinning, and obfuscation weaker. We implement detection to identify compromised OS, and then take risk-based decisions — such as disabling sensitive flows or requiring step-up authentication.”
+
+🔎 How to Detect
+Android
+	• Check for su binary
+	• Check for known root apps
+	• Check for writable system partitions
+iOS
+	• Jailbreak tool signatures
+	• Sandbox escapes
+	• Existence of Cydia
+
+⚠️ Follow-Up Trap
+“Do you block users outright?”
+👉 Strong Answer:
+	“No. Blocking outright hurts UX. Instead we apply risk controls — e.g., restrict financial operations or require additional server-side verification. This balances security with business.”
+
+📱 6️⃣️ API ABUSE FROM MOBILE
+
+🎯 	“Mobile is just a client. What mobile-specific API abuse should we care about?”
+
+🔥 Structured Answer
+	“API abuse from mobile includes credential stuffing, automation/bot access, token replay, tampered requests, and parameter manipulation. Mobile apps should never be trusted as source of truth. Backend must validate every request, including authz, business logic, and rate limits.”
+
+⚠️ Follow-Up Trap
+“How do you detect automated abuse from mobile?”
+👉 Strong Answer:
+	• Device fingerprinting
+	• Behavioral analytics
+	• Rate limits on actions
+	• Anomaly detection in backend logs
+
+📱 7️⃣️ AUTHENTICATION & SESSION MANAGEMENT ON MOBILE
+
+🎯 Key Concepts
+	• Short-lived access tokens
+	• Refresh tokens
+	• Token revocation
+	• Bind tokens to device if possible
+
+⚠️ Follow-Up Trap
+“Where do you store tokens on mobile?”
+Refer back to Secure Storage.
+
+📱 8️⃣️ MOBILE SPECIFIC ATTACK VECTORS
+
+🔹 URL Scheme Hijacking
+Mobile apps may register URL schemes. Attackers can hijack deep links.
+Defense:
+	• Use universal/app links
+	• Validate origin on server
+
+🔹 Inter-App Communication Abuse
+Content providers on Android can be abused if exported.
+Defense:
+	• Explicitly require permissions
+	• Validate incoming Intents
+
+📱 9️⃣️ MONITORING & DETECTION FOR MOBILE APPS
+
+🎯 How They Ask
+	“How do you monitor abusive client behavior?”
+
+✅ Structured Response
+	• Centralized logs from APIs
+	• Device metadata tracking
+	• Behavioral baselines
+	• Alerts on anomalous patterns
+	• Correlate mobile identifiers with fraud systems
+
+📱 10️⃣️ SECURITY TESTING FOR MOBILE
+
+🔥 How They Ask
+	“How do you ensure the mobile app is secure before release?”
+
+💡 “Security testing includes static analysis, dynamic analysis, code review, penetration testing, dependency scanning, and API contract validation. For mobile, I also include:
+		○ Binary analysis for insecure strings
+		○ Runtime MITM testing
+		○ Rooted device behavior
+		○ Reverse engineering resistance tests
+		○ Backend fuzzing”
+
+
